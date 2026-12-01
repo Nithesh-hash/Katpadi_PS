@@ -1,0 +1,17 @@
+# Environments
+.env
+.env.local
+backend/.env
+admin-web/.env
+officials-pwa/.env
+
+# Python
+backend/venv/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+
+# Node / Builds
+**/node_modules/
+**/dist/
+*.tsbuildinfo
