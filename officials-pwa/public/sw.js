@@ -1,5 +1,5 @@
-const CACHE_NAME = "police-officials-pwa-v1";
-const APP_SHELL = ["/", "/manifest.webmanifest", "/icons/badge-192.svg"];
+const CACHE_NAME = "police-officials-pwa-v2";
+const APP_SHELL = ["/", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/badge-192.svg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

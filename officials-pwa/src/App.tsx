@@ -1,6 +1,7 @@
 import React from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
+import { PwaInstallProvider } from "./context/PwaInstallContext";
 import PwaLayout from "./components/PwaLayout";
 import { Spinner } from "./components/ui";
 import LoginPage from "./pages/LoginPage";
@@ -22,30 +23,32 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
-        <Routes>
-          <Route path="/login" element={<LoginPage />} />
-          <Route
-            path="/"
-            element={
-              <ProtectedRoute>
-                <PwaLayout />
-              </ProtectedRoute>
-            }
-          >
-            <Route index element={<HomePage />} />
-            <Route path="search" element={<SearchPage />} />
-            <Route path="verify" element={<VisitorVerifyPage />} />
-            <Route path="alerts" element={<AlertsPage />} />
-            <Route path="cases" element={<CasesPage />} />
-            <Route path="records/:personId" element={<PersonHistoryPage />} />
-            <Route path="reports" element={<ReportsPage />} />
-            <Route path="profile" element={<ProfilePage />} />
-          </Route>
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </BrowserRouter>
-    </AuthProvider>
+    <PwaInstallProvider>
+      <AuthProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route
+              path="/"
+              element={
+                <ProtectedRoute>
+                  <PwaLayout />
+                </ProtectedRoute>
+              }
+            >
+              <Route index element={<HomePage />} />
+              <Route path="search" element={<SearchPage />} />
+              <Route path="verify" element={<VisitorVerifyPage />} />
+              <Route path="alerts" element={<AlertsPage />} />
+              <Route path="cases" element={<CasesPage />} />
+              <Route path="records/:personId" element={<PersonHistoryPage />} />
+              <Route path="reports" element={<ReportsPage />} />
+              <Route path="profile" element={<ProfilePage />} />
+            </Route>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </BrowserRouter>
+      </AuthProvider>
+    </PwaInstallProvider>
   );
 }

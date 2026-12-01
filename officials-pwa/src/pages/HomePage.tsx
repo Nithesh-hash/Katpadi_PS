@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Bell, CheckCircle2, Clock, FileText, Search, ShieldCheck } from "lucide-react";
+import { Bell, CheckCircle2, Clock, Download, FileText, Search, ShieldCheck } from "lucide-react";
 import { apiFetch } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
+import { usePwaInstall } from "../context/PwaInstallContext";
 import { AlertBanner, Badge, Button, Card, Spinner } from "../components/ui";
 
 export default function HomePage() {
   const { user } = useAuth();
+  const { isInstalled, triggerInstall } = usePwaInstall();
   const [alerts, setAlerts] = useState<any[]>([]);
   const [verifications, setVerifications] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -66,6 +68,30 @@ export default function HomePage() {
           title="LOCALHOST NOTIFICATION SIMULATION ACTIVE"
           message="In-app alerts and simulated push notifications are active for localhost development."
         />
+      )}
+
+      {!isInstalled && (
+        <Card className="flex items-center justify-between gap-3 border-amber-300 bg-amber-50/70 p-3.5">
+          <div className="flex items-center gap-3 min-w-0">
+            <img
+              src="/icons/icon-192.png"
+              alt="Police Officials PWA"
+              className="h-10 w-10 rounded-xl shrink-0"
+            />
+            <div className="min-w-0">
+              <div className="text-sm font-bold text-slate-900">
+                Download as PWA Webapp
+              </div>
+              <div className="text-xs text-slate-600 truncate">
+                Install on home screen / desktop for one-tap secure access
+              </div>
+            </div>
+          </div>
+          <Button size="sm" onClick={triggerInstall} className="shrink-0">
+            <Download className="h-3.5 w-3.5" />
+            Install
+          </Button>
+        </Card>
       )}
 
       {error && <AlertBanner type="error" message={error} />}

@@ -2,16 +2,17 @@ import React, { useEffect, useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import {
   Bell,
+  Download,
   FileText,
   FolderKanban,
   Home,
   Search,
-  Shield,
   ShieldCheck,
   User,
 } from "lucide-react";
 import { apiFetch } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
+import { usePwaInstall } from "../context/PwaInstallContext";
 import { cn } from "./ui";
 
 const navItems = [
@@ -26,6 +27,7 @@ const navItems = [
 
 export default function PwaLayout() {
   const { user } = useAuth();
+  const { isInstalled, triggerInstall } = usePwaInstall();
   const [newAlertCount, setNewAlertCount] = useState(0);
 
   useEffect(() => {
@@ -43,7 +45,11 @@ export default function PwaLayout() {
       {/* Desktop/Tablet Sidebar */}
       <aside className="hidden md:flex md:w-60 md:flex-col md:bg-navy-900 md:text-white shrink-0">
         <div className="flex items-center gap-2.5 border-b border-white/10 px-4 py-4">
-          <Shield className="h-6 w-6 text-amber-400" />
+          <img
+            src="/icons/icon-192.png"
+            alt="Police PWA"
+            className="h-8 w-8 rounded-lg"
+          />
           <div>
             <div className="text-sm font-bold">Police Officials PWA</div>
             <div className="text-[11px] text-slate-400">
@@ -82,7 +88,11 @@ export default function PwaLayout() {
         {/* Top Mobile/App Header */}
         <header className="sticky top-0 z-20 flex items-center justify-between bg-navy-800 px-4 py-3 text-white shadow-sm">
           <div className="flex items-center gap-2.5 min-w-0">
-            <Shield className="h-5 w-5 text-amber-400 shrink-0" />
+            <img
+              src="/icons/icon-192.png"
+              alt="Police PWA"
+              className="h-7 w-7 rounded-lg shrink-0"
+            />
             <div className="truncate">
               <div className="text-sm font-bold truncate">
                 {primaryStation?.station_name || "Police Officials PWA"}
@@ -92,18 +102,30 @@ export default function PwaLayout() {
               </div>
             </div>
           </div>
-          <NavLink
-            to="/alerts"
-            className="relative rounded-xl bg-white/10 p-2 text-white hover:bg-white/20"
-            aria-label="Alerts"
-          >
-            <Bell className="h-5 w-5" />
-            {newAlertCount > 0 && (
-              <span className="absolute -right-1 -top-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-bold text-navy-900">
-                {newAlertCount}
-              </span>
+          <div className="flex items-center gap-2 shrink-0">
+            {!isInstalled && (
+              <button
+                type="button"
+                onClick={triggerInstall}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-2.5 py-1.5 text-xs font-bold text-navy-900 hover:bg-amber-300"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Install App</span>
+              </button>
             )}
-          </NavLink>
+            <NavLink
+              to="/alerts"
+              className="relative rounded-xl bg-white/10 p-2 text-white hover:bg-white/20"
+              aria-label="Alerts"
+            >
+              <Bell className="h-5 w-5" />
+              {newAlertCount > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-bold text-navy-900">
+                  {newAlertCount}
+                </span>
+              )}
+            </NavLink>
+          </div>
         </header>
 
         <main className="mx-auto w-full max-w-4xl flex-1 p-4 pb-24 md:p-6">

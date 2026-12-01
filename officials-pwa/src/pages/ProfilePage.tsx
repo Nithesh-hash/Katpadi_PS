@@ -1,26 +1,18 @@
-import React, { useEffect, useState } from "react";
-import { BellRing, Download, LogOut, Shield } from "lucide-react";
+import React, { useState } from "react";
+import { BellRing, Download, LogOut } from "lucide-react";
 import { apiFetch } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
+import { usePwaInstall } from "../context/PwaInstallContext";
 import { AlertBanner, Badge, Button, Card } from "../components/ui";
 
 export default function ProfilePage() {
   const { user, signOut } = useAuth();
+  const { isInstalled, triggerInstall } = usePwaInstall();
   const [notifPerm, setNotifPerm] = useState<string>(
     typeof Notification !== "undefined" ? Notification.permission : "unsupported"
   );
-  const [installPrompt, setInstallPrompt] = useState<any>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const handler = (e: any) => {
-      e.preventDefault();
-      setInstallPrompt(e);
-    };
-    window.addEventListener("beforeinstallprompt", handler);
-    return () => window.removeEventListener("beforeinstallprompt", handler);
-  }, []);
 
   async function enableNotifications() {
     setError(null);
@@ -55,13 +47,6 @@ export default function ProfilePage() {
     }
   }
 
-  async function triggerInstall() {
-    if (!installPrompt) return;
-    installPrompt.prompt();
-    await installPrompt.userChoice;
-    setInstallPrompt(null);
-  }
-
   return (
     <div className="space-y-4">
       <div>
@@ -73,9 +58,11 @@ export default function ProfilePage() {
 
       <Card className="p-4 space-y-2">
         <div className="flex items-center gap-3">
-          <div className="rounded-xl bg-navy-800 p-3 text-amber-400">
-            <Shield className="h-6 w-6" />
-          </div>
+          <img
+            src="/icons/icon-192.png"
+            alt="Police PWA"
+            className="h-12 w-12 rounded-xl"
+          />
           <div>
             <div className="font-bold text-slate-900">{user?.full_name}</div>
             <div className="text-xs text-slate-500">{user?.email}</div>
@@ -120,10 +107,10 @@ export default function ProfilePage() {
             <BellRing className="h-4 w-4" />
             Register Device Notifications
           </Button>
-          {installPrompt && (
+          {!isInstalled && (
             <Button size="sm" variant="outline" onClick={triggerInstall}>
               <Download className="h-4 w-4" />
-              Install PWA
+              Download as PWA Webapp
             </Button>
           )}
         </div>
