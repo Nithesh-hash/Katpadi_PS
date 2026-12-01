@@ -49,9 +49,23 @@ export default function VisitorVerifyPage() {
     };
   }, [user]);
 
+  useEffect(() => {
+    if (cameraActive && !capturedPreview && videoRef.current && streamRef.current) {
+      videoRef.current.srcObject = streamRef.current;
+      videoRef.current.play().catch(() => {});
+    }
+  }, [cameraActive, capturedPreview]);
+
   async function startCamera() {
     setCameraError(null);
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setCameraError(
+        "Browser camera API unavailable. Open over HTTPS or localhost and verify camera permissions."
+      );
+      return;
+    }
     try {
+      stopCamera();
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: "user" },
         audio: false,
@@ -59,11 +73,12 @@ export default function VisitorVerifyPage() {
       streamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
+        await videoRef.current.play().catch(() => {});
       }
       setCameraActive(true);
-    } catch (err: any) {
+    } catch {
       setCameraError(
-        "Webcam permission denied or camera unavailable. You may continue with manual identifier verification without a webcam capture."
+        "Webcam permission denied or camera is in use by another app. Close other camera apps/tabs and try again, or continue with manual identifier verification."
       );
     }
   }
@@ -202,52 +217,57 @@ export default function VisitorVerifyPage() {
 
       {/* Step 1: Authorized Image Capture */}
       <Card className="p-4 space-y-3">
-        <div className="text-sm font-bold text-slate-900">
-          1. Authorized Visitor Documentation (Optional Webcam Capture)
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="text-sm font-bold text-slate-900">
+            1. Authorized Visitor Documentation (Optional Webcam Capture)
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {!cameraActive && !capturedPreview && (
+              <Button type="button" size="sm" onClick={startCamera}>
+                <Camera className="h-4 w-4" />
+                Start Webcam Preview
+              </Button>
+            )}
+            {cameraActive && (
+              <>
+                <Button type="button" size="sm" onClick={capturePhoto}>
+                  <Camera className="h-4 w-4" />
+                  Capture Photo
+                </Button>
+                <Button type="button" variant="outline" size="sm" onClick={stopCamera}>
+                  Stop Camera
+                </Button>
+              </>
+            )}
+            {capturedPreview && (
+              <Button type="button" variant="outline" size="sm" onClick={retakePhoto}>
+                <RefreshCw className="h-4 w-4" />
+                Retake Photo
+              </Button>
+            )}
+          </div>
         </div>
 
         {cameraError && <AlertBanner type="warn" message={cameraError} />}
 
-        <div className="overflow-hidden rounded-xl bg-slate-900 aspect-video flex items-center justify-center">
-          {capturedPreview ? (
+        <div className="relative overflow-hidden rounded-xl bg-slate-900 h-64 sm:h-72 flex items-center justify-center">
+          <video
+            ref={videoRef}
+            autoPlay
+            playsInline
+            muted
+            className={`h-full w-full object-contain ${cameraActive && !capturedPreview ? "opacity-100" : "opacity-0 pointer-events-none absolute inset-0"}`}
+          />
+          {capturedPreview && (
             <img src={capturedPreview} alt="Captured Visitor" className="h-full w-full object-contain" />
-          ) : (
-            <video
-              ref={videoRef}
-              autoPlay
-              playsInline
-              muted
-              className={`h-full w-full object-contain ${cameraActive ? "" : "hidden"}`}
-            />
           )}
           {!cameraActive && !capturedPreview && (
-            <div className="text-xs text-slate-400 px-4 text-center">
-              Webcam preview inactive. Start camera only after obtaining authorization.
+            <div className="text-xs text-slate-300 px-4 text-center">
+              Click <strong>Start Webcam Preview</strong> above after obtaining visitor authorization.
             </div>
           )}
         </div>
         <canvas ref={canvasRef} className="hidden" />
-
-        <div className="flex flex-wrap gap-2">
-          {!cameraActive && !capturedPreview && (
-            <Button type="button" variant="outline" size="sm" onClick={startCamera}>
-              <Camera className="h-4 w-4" />
-              Start Webcam Preview
-            </Button>
-          )}
-          {cameraActive && (
-            <Button type="button" size="sm" onClick={capturePhoto}>
-              <Camera className="h-4 w-4" />
-              Capture Documentation Photo
-            </Button>
-          )}
-          {capturedPreview && (
-            <Button type="button" variant="outline" size="sm" onClick={retakePhoto}>
-              <RefreshCw className="h-4 w-4" />
-              Retake Photo
-            </Button>
-          )}
-        </div>
 
         <Input
           label="Visit Purpose"
