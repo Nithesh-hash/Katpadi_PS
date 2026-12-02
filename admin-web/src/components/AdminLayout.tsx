@@ -2,6 +2,7 @@ import React from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import {
   Building2,
+  Camera,
   ClipboardCheck,
   FileText,
   FolderKanban,
@@ -18,6 +19,7 @@ import { cn } from "./ui";
 
 const navItems = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
+  { to: "/live-scanner", label: "Live Camera Desk", icon: Camera },
   { to: "/stations", label: "Police Stations", icon: Building2 },
   { to: "/records", label: "Person Records", icon: Users },
   { to: "/csr", label: "CSR Management", icon: ClipboardCheck },

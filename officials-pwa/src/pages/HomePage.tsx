@@ -126,8 +126,8 @@ export default function HomePage() {
               <ShieldCheck className="h-5 w-5" />
             </div>
             <div>
-              <div className="text-sm font-bold text-slate-900">Visitor Verify</div>
-              <div className="text-[11px] text-slate-500">Capture &amp; Manual ID</div>
+              <div className="text-sm font-bold text-slate-900">Reviews Queue</div>
+              <div className="text-[11px] text-slate-500">Station Camera Alerts</div>
             </div>
           </Card>
         </Link>

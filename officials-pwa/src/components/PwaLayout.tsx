@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import React, { useEffect, useRef, useState } from "react";
+import { Link, NavLink, Outlet } from "react-router-dom";
 import {
   Bell,
   Download,
@@ -9,8 +9,10 @@ import {
   Search,
   ShieldCheck,
   User,
+  X,
 } from "lucide-react";
 import { apiFetch } from "../lib/api";
+import { supabase } from "../lib/supabase";
 import { useAuth } from "../context/AuthContext";
 import { usePwaInstall } from "../context/PwaInstallContext";
 import { cn } from "./ui";
@@ -18,7 +20,7 @@ import { cn } from "./ui";
 const navItems = [
   { to: "/", label: "Home", icon: Home, end: true },
   { to: "/search", label: "Search", icon: Search },
-  { to: "/verify", label: "Verify", icon: ShieldCheck },
+  { to: "/verify", label: "Reviews", icon: ShieldCheck },
   { to: "/alerts", label: "Alerts", icon: Bell },
   { to: "/cases", label: "Cases", icon: FolderKanban },
   { to: "/reports", label: "Reports", icon: FileText },
@@ -29,13 +31,58 @@ export default function PwaLayout() {
   const { user } = useAuth();
   const { isInstalled, triggerInstall } = usePwaInstall();
   const [newAlertCount, setNewAlertCount] = useState(0);
+  const [liveToast, setLiveToast] = useState<any>(null);
+  const knownAlertIdsRef = useRef<Set<string>>(new Set());
+  const initialLoadedRef = useRef(false);
+
+  async function refreshAlerts() {
+    try {
+      const res = await apiFetch<{ alerts: any[] }>("/api/alerts");
+      const newOnes = res.alerts.filter((a) => a.status === "New");
+      setNewAlertCount(newOnes.length);
+
+      if (initialLoadedRef.current) {
+        const fresh = newOnes.find((a) => !knownAlertIdsRef.current.has(a.id));
+        if (fresh) {
+          setLiveToast(fresh);
+          if (
+            typeof Notification !== "undefined" &&
+            Notification.permission === "granted"
+          ) {
+            new Notification(fresh.title, {
+              body: fresh.message,
+              icon: "/icons/icon-192.png",
+              tag: fresh.id,
+            });
+          }
+        }
+      }
+      knownAlertIdsRef.current = new Set(res.alerts.map((a) => a.id));
+      initialLoadedRef.current = true;
+    } catch {
+      // Ignore transient network errors
+    }
+  }
 
   useEffect(() => {
-    apiFetch<{ alerts: any[] }>("/api/alerts")
-      .then((res) => {
-        setNewAlertCount(res.alerts.filter((a) => a.status === "New").length);
-      })
-      .catch(() => {});
+    refreshAlerts();
+
+    const channel = supabase
+      .channel("pwa-layout-alerts")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "alerts" },
+        () => {
+          refreshAlerts();
+        }
+      )
+      .subscribe();
+
+    const poll = window.setInterval(refreshAlerts, 10000);
+    return () => {
+      supabase.removeChannel(channel);
+      window.clearInterval(poll);
+    };
   }, []);
 
   const primaryStation = user?.assignments?.[0]?.police_stations;
@@ -129,6 +176,29 @@ export default function PwaLayout() {
         </header>
 
         <main className="mx-auto w-full max-w-4xl flex-1 p-4 pb-24 md:p-6">
+          {liveToast && (
+            <div className="mb-4 flex items-start justify-between gap-3 rounded-2xl border border-amber-400 bg-amber-50 p-3.5 text-xs text-amber-950 shadow-sm">
+              <div>
+                <div className="font-bold text-amber-900">
+                  LIVE ALERT: {liveToast.title}
+                </div>
+                <div className="mt-0.5">{liveToast.message}</div>
+                <Link
+                  to="/alerts"
+                  onClick={() => setLiveToast(null)}
+                  className="mt-2 inline-block rounded-lg bg-navy-800 px-3 py-1 font-semibold text-white"
+                >
+                  Open Alert &amp; Photo
+                </Link>
+              </div>
+              <button
+                onClick={() => setLiveToast(null)}
+                className="rounded-lg p-1 text-amber-800 hover:bg-amber-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          )}
           <Outlet />
         </main>
 

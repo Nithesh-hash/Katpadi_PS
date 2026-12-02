@@ -14,6 +14,7 @@ import OfficialsPage from "./pages/OfficialsPage";
 import VerificationsPage from "./pages/VerificationsPage";
 import ReportsPage from "./pages/ReportsPage";
 import AuditLogsPage from "./pages/AuditLogsPage";
+import LiveScannerPage from "./pages/LiveScannerPage";
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
@@ -46,6 +47,7 @@ export default function App() {
             <Route path="verifications" element={<VerificationsPage />} />
             <Route path="reports" element={<ReportsPage />} />
             <Route path="audit-logs" element={<AuditLogsPage />} />
+            <Route path="live-scanner" element={<LiveScannerPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

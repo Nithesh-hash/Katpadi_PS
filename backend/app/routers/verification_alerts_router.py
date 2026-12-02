@@ -313,22 +313,41 @@ def create_verification_request(
     }
 
 
+def _attach_visitor_photo_url(db, rows: list, expiry_seconds: int) -> list:
+    for row in rows:
+        ve = row.get("visitor_events") or {}
+        photo_path = ve.get("capture_photo_path")
+        if photo_path:
+            try:
+                signed = db.storage.from_("visitor-captures").create_signed_url(
+                    photo_path, expiry_seconds
+                )
+                row["visitor_photo_signed_url"] = signed.get("signedURL") or signed.get("signedUrl")
+            except Exception:
+                row["visitor_photo_signed_url"] = None
+        else:
+            row["visitor_photo_signed_url"] = None
+    return rows
+
+
 @router.get("/verification-requests")
 def list_verification_requests(
     station_id: Optional[str] = Query(default=None),
     user: AuthContext = Depends(require_authorized_official),
 ):
     db = get_supabase_admin()
+    settings = get_settings()
     if station_id:
         verify_station_access(user, station_id)
     q = db.table("verification_requests").select(
-        "*, person_records(id, person_code, full_name, record_category), police_stations(station_code, station_name)"
+        "*, person_records(id, person_code, full_name, record_category), police_stations(station_code, station_name), visitor_events(id, visitor_event_code, capture_photo_path, visit_purpose, created_at)"
     )
     if not user.is_super_admin:
         q = q.in_("station_id", list(user.station_ids))
     if station_id:
         q = q.eq("station_id", station_id)
     rows = q.order("created_at", desc=True).limit(100).execute().data or []
+    _attach_visitor_photo_url(db, rows, settings.signed_url_expiry_seconds)
     return {"verification_requests": rows}
 
 
@@ -393,11 +412,12 @@ def list_alerts(
     user: AuthContext = Depends(require_authorized_official),
 ):
     db = get_supabase_admin()
+    settings = get_settings()
     if station_id:
         verify_station_access(user, station_id)
 
     q = db.table("alerts").select(
-        "*, police_stations(station_code, station_name), person_records(id, person_code, full_name, record_category), csr_records(csr_number), fir_records(fir_number)"
+        "*, police_stations(station_code, station_name), person_records(id, person_code, full_name, record_category), csr_records(csr_number), fir_records(fir_number), visitor_events(id, visitor_event_code, capture_photo_path, visit_purpose, created_at)"
     )
     if not user.is_super_admin:
         q = q.in_("station_id", list(user.station_ids))
@@ -406,6 +426,7 @@ def list_alerts(
     if status_filter:
         q = q.eq("status", status_filter)
     alerts = q.order("created_at", desc=True).limit(100).execute().data or []
+    _attach_visitor_photo_url(db, alerts, settings.signed_url_expiry_seconds)
 
     # Attach current user's recipient read/ack state
     recips = (

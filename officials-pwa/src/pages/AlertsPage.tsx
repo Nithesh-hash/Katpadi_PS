@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { CheckCheck } from "lucide-react";
 import { apiFetch } from "../lib/api";
+import { supabase } from "../lib/supabase";
 import { AlertBanner, Badge, Button, Card, Input, Spinner } from "../components/ui";
 
 const ALERT_STATUSES = ["New", "Acknowledged", "Under Review", "Verified", "Rejected", "Closed"];
@@ -27,6 +28,22 @@ export default function AlertsPage() {
 
   useEffect(() => {
     loadAlerts();
+    const channel = supabase
+      .channel("pwa-alerts-feed")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "alerts" },
+        () => {
+          loadAlerts();
+        }
+      )
+      .subscribe();
+
+    const poll = window.setInterval(loadAlerts, 12000);
+    return () => {
+      supabase.removeChannel(channel);
+      window.clearInterval(poll);
+    };
   }, []);
 
   async function handleAcknowledge(alertId: string, status = "Acknowledged") {
@@ -76,6 +93,19 @@ export default function AlertsPage() {
               </div>
 
               <p className="text-xs text-slate-700">{a.message}</p>
+
+              {a.visitor_photo_signed_url && (
+                <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-950">
+                  <img
+                    src={a.visitor_photo_signed_url}
+                    alt="Station Camera Frame"
+                    className="h-44 w-full object-contain"
+                  />
+                  <div className="bg-slate-900 px-3 py-1 text-[11px] text-slate-300">
+                    Station Live Camera Frame • {a.visitor_events?.visitor_event_code}
+                  </div>
+                </div>
+              )}
 
               <div className="text-xs text-slate-500">
                 Reference: <strong>{a.reference_label || "-"}</strong> • Associated Cases: <strong>{a.associated_case_count}</strong>
