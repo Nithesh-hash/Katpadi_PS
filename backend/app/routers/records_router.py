@@ -37,27 +37,14 @@ MANDATORY_VERIFICATION_NOTICE = (
 )
 
 
-def _enrich_person_summary(db, person: Dict[str, Any], stations_map: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
-    pid = person["id"]
-    csrs = (
-        db.table("csr_records")
-        .select("id, csr_number, station_id, status, registration_date")
-        .eq("person_id", pid)
-        .execute()
-    ).data or []
-    firs = (
-        db.table("fir_records")
-        .select("id, fir_number, station_id, status, registration_date")
-        .eq("person_id", pid)
-        .execute()
-    ).data or []
-    cases = (
-        db.table("case_records")
-        .select("id, case_number, station_id, case_status, court_reference, final_disposition")
-        .eq("person_id", pid)
-        .execute()
-    ).data or []
-
+def _build_enriched_person(
+    db,
+    person: Dict[str, Any],
+    stations_map: Dict[str, Dict[str, Any]],
+    csrs: List[Dict[str, Any]],
+    firs: List[Dict[str, Any]],
+    cases: List[Dict[str, Any]],
+) -> Dict[str, Any]:
     station_ids: Set[str] = set()
     if person.get("original_station_id"):
         station_ids.add(person["original_station_id"])
@@ -96,6 +83,90 @@ def _enrich_person_summary(db, person: Dict[str, Any], stations_map: Dict[str, D
         "case_count": len(cases),
         "case_statuses": sorted({c["case_status"] for c in cases if c.get("case_status")}),
     }
+
+
+def _enrich_person_summary(db, person: Dict[str, Any], stations_map: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
+    pid = person["id"]
+    csrs = (
+        db.table("csr_records")
+        .select("id, csr_number, station_id, status, registration_date")
+        .eq("person_id", pid)
+        .execute()
+    ).data or []
+    firs = (
+        db.table("fir_records")
+        .select("id, fir_number, station_id, status, registration_date")
+        .eq("person_id", pid)
+        .execute()
+    ).data or []
+    cases = (
+        db.table("case_records")
+        .select("id, case_number, station_id, case_status, court_reference, final_disposition")
+        .eq("person_id", pid)
+        .execute()
+    ).data or []
+    return _build_enriched_person(db, person, stations_map, csrs, firs, cases)
+
+
+def _enrich_people_batch(
+    db,
+    raw_people: List[Dict[str, Any]],
+    stations_map: Dict[str, Dict[str, Any]],
+    user: AuthContext,
+    station_filter: Optional[str],
+) -> List[Dict[str, Any]]:
+    if not raw_people:
+        return []
+    person_ids = [p["id"] for p in raw_people]
+    all_csrs = (
+        db.table("csr_records")
+        .select("id, person_id, csr_number, station_id, status, registration_date")
+        .in_("person_id", person_ids)
+        .execute()
+    ).data or []
+    all_firs = (
+        db.table("fir_records")
+        .select("id, person_id, fir_number, station_id, status, registration_date")
+        .in_("person_id", person_ids)
+        .execute()
+    ).data or []
+    all_cases = (
+        db.table("case_records")
+        .select("id, person_id, case_number, station_id, case_status, court_reference, final_disposition")
+        .in_("person_id", person_ids)
+        .execute()
+    ).data or []
+
+    csrs_by_p: Dict[str, List[Dict[str, Any]]] = {}
+    firs_by_p: Dict[str, List[Dict[str, Any]]] = {}
+    cases_by_p: Dict[str, List[Dict[str, Any]]] = {}
+    for c in all_csrs:
+        csrs_by_p.setdefault(c["person_id"], []).append(c)
+    for f in all_firs:
+        firs_by_p.setdefault(f["person_id"], []).append(f)
+    for k in all_cases:
+        cases_by_p.setdefault(k["person_id"], []).append(k)
+
+    results: List[Dict[str, Any]] = []
+    for p in raw_people:
+        pid = p["id"]
+        csrs = csrs_by_p.get(pid, [])
+        firs = firs_by_p.get(pid, [])
+        cases = cases_by_p.get(pid, [])
+
+        accessible_stations: Set[str] = set()
+        if p.get("original_station_id"):
+            accessible_stations.add(p["original_station_id"])
+        for row in csrs + firs + cases:
+            if row.get("station_id"):
+                accessible_stations.add(row["station_id"])
+
+        if station_filter and station_filter not in accessible_stations:
+            continue
+        if not user.is_super_admin and not (user.station_ids & accessible_stations):
+            continue
+        results.append(_build_enriched_person(db, p, stations_map, csrs, firs, cases))
+    return results
 
 
 @router.get("/stations")
@@ -221,15 +292,8 @@ def search_person_records(
             pq = pq.eq("current_status", record_status)
         raw_people = pq.order("updated_at", desc=True).limit(100).execute().data or []
 
-        # Enforce station-based access control on returned records
-        results = []
-        for p in raw_people:
-            accessible_stations = get_person_accessible_station_ids(db, p["id"])
-            if station_id and station_id not in accessible_stations:
-                continue
-            if not user.is_super_admin and not (user.station_ids & accessible_stations):
-                continue
-            results.append(_enrich_person_summary(db, p, stations_map))
+        # Enforce station-based access control using fast batch queries
+        results = _enrich_people_batch(db, raw_people, stations_map, user, station_id)
 
     if len(results) == 0:
         result_state = "no_results"

@@ -84,14 +84,18 @@ export default function LiveScannerPage() {
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
 
   useEffect(() => {
-    Promise.all([
-      apiFetch<{ stations: any[] }>("/api/admin/stations"),
-      apiFetch<{ results: any[] }>("/api/records/search"),
-    ])
-      .then(([sRes, pRes]) => {
+    apiFetch<{ stations: any[] }>("/api/admin/stations")
+      .then((sRes) => {
         setStations(sRes.stations);
-        setPersons(pRes.results);
         if (sRes.stations[0]) setStationId(sRes.stations[0].id);
+      })
+      .catch((err) => {
+        setActionError(err.message || "Unable to load police stations.");
+      });
+
+    apiFetch<{ results: any[] }>("/api/records/search")
+      .then((pRes) => {
+        setPersons(pRes.results);
       })
       .catch(() => {});
 
